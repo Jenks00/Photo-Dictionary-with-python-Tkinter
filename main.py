@@ -13,6 +13,8 @@ import tkinter as tk
 
 from photo_dictionary.ui import WordsQuestApp
 
+import utils.transport
+import utils.session
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CSV_PATH = os.path.join(BASE_DIR, "data", "dictionary.csv")
 IMAGES_DIR = os.path.join(BASE_DIR, "assets", "images")
