@@ -9,11 +9,20 @@ on the way in and out so lookups behave predictably.
 from __future__ import annotations
 
 import csv
+import difflib
 import os
 from dataclasses import dataclass
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 CSV_HEADER = ["name", "meaning"]
+
+
+class WordExistsError(ValueError):
+    """Raised when adding a word that is already in the dictionary."""
+
+    def __init__(self, word: str):
+        super().__init__(f'"{word}" is already in the dictionary.')
+        self.word = word
 
 
 @dataclass
@@ -95,14 +104,39 @@ class Dictionary:
     def all_words(self):
         return sorted(entry.word for entry in self._entries.values())
 
+    def words_starting_with(self, prefix: str, limit: int = 8) -> List[str]:
+        prefix = self._normalize(prefix).lower()
+        if not prefix:
+            return []
+        matches = sorted(
+            entry.word for key, entry in self._entries.items() if key.startswith(prefix)
+        )
+        return matches[:limit]
+
+    def suggest(self, word: str, limit: int = 3) -> List[str]:
+        """Return close-spelling matches, useful as "did you mean" hints."""
+        key = self._normalize(word).lower()
+        if not key:
+            return []
+        close = difflib.get_close_matches(key, self._entries.keys(), n=limit, cutoff=0.65)
+        return [self._entries[k].word for k in close]
+
     # -- mutation --------------------------------------------------------
-    def add_word(self, word: str, meaning: str) -> None:
+    def add_word(self, word: str, meaning: str, overwrite: bool = False) -> None:
         word = self._normalize(word)
         meaning = self._normalize(meaning)
         if not word or not meaning:
             raise ValueError("Both a word and a meaning are required.")
 
         key = word.lower()
+        if key in self._entries and not overwrite:
+            raise WordExistsError(word)
+
+        if key in self._entries:
+            self._entries[key] = WordEntry(word=word, meaning=meaning)
+            self._rewrite_csv()
+            return
+
         is_new_file = not os.path.exists(self.csv_path) or os.path.getsize(self.csv_path) == 0
 
         os.makedirs(os.path.dirname(self.csv_path) or ".", exist_ok=True)
@@ -113,3 +147,25 @@ class Dictionary:
             writer.writerow([word, meaning])
 
         self._entries[key] = WordEntry(word=word, meaning=meaning)
+
+    def save_image(self, word: str, image_bytes: bytes) -> str:
+        """Save downloaded image bytes as the picture for word, .jpg on disk."""
+        key = self._normalize(word).lower()
+        if not key:
+            raise ValueError("A word is required to save an image.")
+
+        os.makedirs(self.images_dir, exist_ok=True)
+        path = os.path.join(self.images_dir, f"{key}.jpg")
+        with open(path, "wb") as f:
+            f.write(image_bytes)
+
+        self._image_index[key] = path
+        return path
+
+    def _rewrite_csv(self) -> None:
+        os.makedirs(os.path.dirname(self.csv_path) or ".", exist_ok=True)
+        with open(self.csv_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(CSV_HEADER)
+            for entry in sorted(self._entries.values(), key=lambda e: e.word.lower()):
+                writer.writerow([entry.word, entry.meaning])

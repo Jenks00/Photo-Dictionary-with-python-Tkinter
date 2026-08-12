@@ -10,19 +10,37 @@ dictionary file for future lookups.
 ## Features
 
 - **Word lookup** - search the local dictionary for a word and see its
-  definition instantly.
+  definition instantly, with live autocomplete suggestions as you type.
 - **Photo matching** - words that have a matching illustration under
   `assets/images/` show the picture alongside the definition, scaled to fit
   without distortion.
-- **Graceful empty states** - searching for a word that isn't in the
-  dictionary shows a clear "not found" message instead of crashing or
-  leaving a blank screen; words without a matching photo show a "no picture
-  available" placeholder instead of a broken image.
-- **Add your own words** - a second tab lets you add a new word and meaning,
-  which is appended to `data/dictionary.csv` and immediately available to
-  search.
+- **"Word not found" prompt** - searching for a word that isn't in the
+  dictionary shows a popup offering to add it, either manually or by looking
+  it up online (see below), instead of a dead end. Near-miss typos also get
+  a "did you mean" suggestion.
+- **Add your own words** - a tab lets you add a new word and meaning, which
+  is saved to `data/dictionary.csv` and immediately available to search.
+  Adding a word that already exists asks before overwriting it, instead of
+  silently creating a duplicate entry.
+- **Browse all words** - a filterable, scrollable list of every word in the
+  dictionary; pick one to jump straight to its definition.
+
+  ![Browse All Words tab, filtered to words containing "ba"](docs/screenshot_browse.png)
+- **Optional online lookups** - fetch a definition and matching photo
+  automatically for a word that isn't in the local dictionary yet, powered
+  by the free [Free Dictionary API](https://dictionaryapi.dev/) and the
+  [Pexels API](https://www.pexels.com/api/). Entirely optional - see
+  "Online lookups (optional)" below.
+
+  ![Add a Word tab after an online lookup, showing the fetched definition](docs/screenshot_add.png)
+- **Fully usable offline** - the core app (lookup, add, browse) never makes
+  a network call. Online lookups are opt-in and fail gracefully with a clear
+  message if you're offline, don't have `requests` installed, or haven't
+  configured a Pexels API key.
 - **Live word count** - a status line at the bottom tracks how many words are
   currently in the dictionary.
+- **Keyboard shortcuts** - `Ctrl+F` jumps to and focuses the search box,
+  `Enter` searches, `Esc` clears the search box.
 
 ## Tech stack
 
@@ -30,15 +48,18 @@ dictionary file for future lookups.
 - Tkinter / `ttk` for the UI, with a custom `ttk.Style` theme (no default
   gray Tk look)
 - [Pillow](https://python-pillow.org/) for loading and resizing photos
-- The standard library `csv` module for reading and writing the dictionary
+- [`requests`](https://requests.readthedocs.io/) for the optional online
+  definition/photo lookups (not needed for the core offline app)
+- The standard library `csv` and `difflib` modules for reading/writing the
+  dictionary and generating "did you mean" suggestions
 
 ## Data source
 
 Word definitions live in [`data/dictionary.csv`](data/dictionary.csv), a
 simple two-column CSV (`name,meaning`). The app reads this file at startup
-and writes new entries back to it when you use the "Add a Word" tab - there
-is no network call or web scraping involved, so the app works fully offline
-and lookups are instant.
+and writes new entries back to it when you use the "Add a Word" tab. Local
+lookups never touch the network, so the core app works fully offline and
+lookups are instant.
 
 The illustrations in `assets/images/` are sample stock images bundled only
 as placeholder content for this demo. They are not original photography and
@@ -53,11 +74,12 @@ for details.
 main.py                    entry point - creates the Tk root and launches the app
 photo_dictionary/
     data.py                 loads/searches/updates the dictionary CSV and image index
-    ui.py                    ttk widgets, layout, styling, and the two app tabs
+    online.py                optional definition/photo lookups (Free Dictionary API, Pexels)
+    ui.py                    ttk widgets, layout, styling, and the app's tabs
 data/dictionary.csv         word/meaning pairs
 assets/images/               illustrations, matched to words by filename
 assets/logo.jpg               small app logo shown in the header
-docs/screenshot.png         screenshot used in this README
+docs/screenshot*.png         screenshots used in this README
 ```
 
 ## Setup
@@ -77,6 +99,28 @@ venv\Scripts\activate        # Windows
 pip install -r requirements.txt
 python main.py
 ```
+
+## Online lookups (optional)
+
+Definitions come from the free [Free Dictionary API](https://dictionaryapi.dev/)
+and don't need any signup or API key - just `requests` installed (already in
+`requirements.txt`) and an internet connection.
+
+Photos come from the [Pexels API](https://www.pexels.com/api/), which needs a
+free API key:
+
+1. Create a free account at [pexels.com/api](https://www.pexels.com/api/) and
+   copy your API key.
+2. Set it as an environment variable before launching the app:
+
+   ```bash
+   set PEXELS_API_KEY=your-key-here        # Windows (cmd)
+   $env:PEXELS_API_KEY = "your-key-here"    # Windows (PowerShell)
+   export PEXELS_API_KEY=your-key-here      # macOS / Linux
+   ```
+
+Without a key, definition lookups still work - only the automatic photo
+fetch is skipped, with a clear message explaining why.
 
 ## Adding your own words and pictures
 
